@@ -1236,6 +1236,8 @@ export default function AIAuthorWizard() {
           title: session.selectedTitle || session.customTitle,
           synopsis: session.selectedSynopsis,
           genre: session.selectedGenre,
+          authorName: session.authorName || '',
+          publishingInfo: session.publishingInfo || '',
         }),
       });
       

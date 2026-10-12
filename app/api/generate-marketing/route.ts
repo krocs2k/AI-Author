@@ -3,24 +3,69 @@ import { NextRequest, NextResponse } from 'next/server';
 import { routeLLMClient } from '@/lib/routellm';
 import { withNovelSystemBible } from '@/lib/routellm/config-loader';
 
+// Coerce a cover prompt entry (string or { title, prompt }) to plain text.
+const coverEntryToString = (item: any): string => {
+  if (typeof item === 'string') return item;
+  if (item && typeof item === 'object') {
+    const t = item.title || item.name || '';
+    const p = item.prompt || item.description || item.text || '';
+    if (t && p) return `${t}: ${p}`;
+    return p || t || JSON.stringify(item);
+  }
+  return String(item ?? '');
+};
+
+// Guarantee every front cover prompt names the exact author and publisher text.
+const withCoverCredits = (list: any, author: string, publisher: string): string[] => {
+  const arr = Array.isArray(list) ? list.map(coverEntryToString) : [];
+  if (!author && !publisher) return arr;
+  return arr.map((p) => {
+    const lower = p.toLowerCase();
+    const parts: string[] = [];
+    if (author && !lower.includes(author.toLowerCase())) {
+      parts.push(`the author name "${author}" clearly printed as the byline`);
+    }
+    if (publisher && !lower.includes(publisher.toLowerCase())) {
+      parts.push(`the publisher name "${publisher}" as a small imprint at the bottom`);
+    }
+    if (!parts.length) return p;
+    return `${p.trim().replace(/[.\s]*$/, '.')} Include ${parts.join(' and ')}.`;
+  });
+};
+
 export async function POST(request: NextRequest) {
   let type = '';
   let genre = '';
   let title = '';
+  let authorName = '';
+  let publisherName = '';
   try {
     const body = await request.json();
     type = body.type;
     title = body.title;
     const synopsis = body.synopsis;
     genre = body.genre;
+    authorName = (body.authorName || '').toString().trim();
+    publisherName = (body.publishingInfo || '').toString().trim();
 
     let prompt = '';
 
     if (type === 'cover-prompts') {
+      const creditLines = [
+        `Title text: "${title}"`,
+        authorName ? `Author name: "${authorName}"` : '',
+        publisherName ? `Publisher name: "${publisherName}"` : '',
+      ].filter(Boolean).join('\n');
+      const creditRule = authorName || publisherName
+        ? `\nEVERY front cover prompt MUST explicitly state the exact cover text to render: the title "${title}"${authorName ? `, the author name "${authorName}" as the byline` : ''}${publisherName ? `, and the publisher name "${publisherName}" as a small imprint/logo line (typically at the bottom)` : ''}. Spell these names exactly as given and describe their typography and placement.${publisherName ? ` Back cover prompts should place the publisher name "${publisherName}" near the barcode/imprint area.` : ''}\n`
+        : '';
       prompt = `Create detailed image generation prompts for book covers for "${title}", a ${genre} book.
 
 Synopsis: ${synopsis}
 
+Cover text:
+${creditLines}
+${creditRule}
 Generate:
 - 5 front cover image prompts (detailed descriptions for AI image generation)
 - 5 back cover image prompts
@@ -114,6 +159,11 @@ Format as JSON with "copy" and "imagePrompt" keys.`;
     try {
       const cleanContent = content.replace(/```json\n?|\n?```/g, '').trim();
       const parsed = JSON.parse(cleanContent);
+      if (type === 'cover-prompts') {
+        const front = parsed.frontCovers || parsed.front;
+        parsed.frontCovers = withCoverCredits(front, authorName, publisherName);
+        delete parsed.front;
+      }
       return NextResponse.json({
         ...parsed,
         _routeLLM: routingInfo
@@ -129,13 +179,13 @@ Format as JSON with "copy" and "imagePrompt" keys.`;
 
       if (type === 'cover-prompts') {
         return NextResponse.json({
-          frontCovers: [
+          frontCovers: withCoverCredits([
             'Professional book cover design with elegant typography and genre-appropriate imagery',
             'Modern cover design featuring key story elements with compelling visual hierarchy',
             'Atmospheric cover with mood-setting background and striking title treatment',
             'Clean, commercial design that appeals to target audience with strong shelf presence',
             'Dynamic cover combining character elements with thematic visual metaphors'
-          ],
+          ], authorName, publisherName),
           backCovers: [
             'Clean back cover layout with synopsis, author bio, and review quotes',
             'Professional back design with compelling copy layout and barcode placement',
@@ -177,13 +227,13 @@ Format as JSON with "copy" and "imagePrompt" keys.`;
       // Return appropriate fallback based on type
       if (type === 'cover-prompts') {
         return NextResponse.json({
-          frontCovers: [
+          frontCovers: withCoverCredits([
             'Professional book cover design with elegant typography and genre-appropriate imagery',
             'Modern cover design featuring key story elements with compelling visual hierarchy',
             'Atmospheric cover with mood-setting background and striking title treatment',
             'Clean, commercial design that appeals to target audience with strong shelf presence',
             'Dynamic cover combining character elements with thematic visual metaphors'
-          ],
+          ], authorName, publisherName),
           backCovers: [
             'Clean back cover layout with synopsis, author bio, and review quotes',
             'Professional back design with compelling copy layout and barcode placement',
