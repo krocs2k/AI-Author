@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/auth';
 import { generateStoryBibleForSeries } from '@/lib/story-bible';
 import { randomUUID } from 'crypto';
 
@@ -56,7 +55,7 @@ function bibleCharToWizardChar(c: any): any {
 // while leaving room for new characters. Establishes/continues a series.
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
     const userId = (session?.user as any)?.id;
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

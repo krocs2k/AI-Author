@@ -1,7 +1,6 @@
-
 generator client {
-    provider = "prisma-client-js"
-    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+  provider = "prisma-client-js"
+  binaryTargets = ["native"]
 }
 
 datasource db {
@@ -256,6 +255,8 @@ model BookSession {
   backCoverImageModel  String?
   
   // Genre Selection
+  storyIdea         String?  @db.Text // Immutable source for Original options
+  tropes            Json?    // Generated options, including source-linked variations
   selectedGenre     String?
   selectedGenres    Json?    // Array of selected genre ids (hybrid genre support)
   genreAnalysis     Json?    // MojoSauce analysis

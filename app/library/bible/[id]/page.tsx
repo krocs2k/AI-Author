@@ -331,7 +331,7 @@ export default function StoryBiblePage() {
 
         {bible?.updatedAt && (
           <p className="text-xs text-gray-500 text-center mt-6">
-            Last updated: {new Date(bible.updatedAt).toLocaleString()}
+            Last updated: {new Date(bible.updatedAt).toLocaleString('en-US', { timeZone: 'UTC' })}
           </p>
         )}
       </div>

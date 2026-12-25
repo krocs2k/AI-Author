@@ -409,8 +409,8 @@ export default function LibraryPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <h3 className="font-semibold text-white truncate">{title}</h3>
-                          <p className="text-xs text-gray-400">{b.selectedGenre || 'No genre'} · Step {b.currentStep}/7 · {(b.totalWordCount || 0).toLocaleString()} words</p>
-                          <p className="text-xs text-gray-500 mt-1">Updated {new Date(b.updatedAt).toLocaleDateString()}</p>
+                          <p className="text-xs text-gray-400">{b.selectedGenre || 'No genre'} · Step {b.currentStep}/7 · {(b.totalWordCount || 0).toLocaleString('en-US')} words</p>
+                          <p className="text-xs text-gray-500 mt-1">Updated {new Date(b.updatedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}</p>
                         </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">

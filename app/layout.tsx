@@ -60,14 +60,14 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
-        <script src="https://apps.abacus.ai/chatllm/appllm-lib.js"></script>
+        <script src="https://apps.abacus.ai/chatllm/appllm-lib.js" async></script>
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="AI Author" />
         <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
       </head>
-      <body className={`${inter.variable} ${lora.variable} ${playfair.variable} antialiased bg-gray-900 text-gray-100`}>
+      <body suppressHydrationWarning className={`${inter.variable} ${lora.variable} ${playfair.variable} antialiased bg-gray-900 text-gray-100`}>
         <Providers>
           {children}
         </Providers>

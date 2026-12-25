@@ -1,7 +1,11 @@
-import { NextAuthOptions } from 'next-auth';
+import { CredentialsSignin, type NextAuthConfig } from 'next-auth';
+
+class PendingApprovalError extends CredentialsSignin {
+  code = 'ACCOUNT_PENDING_APPROVAL';
+}
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
-import { PrismaAdapter } from '@next-auth/prisma-adapter';
+import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from './db';
 import bcrypt from 'bcryptjs';
 
@@ -27,8 +31,8 @@ const credentialsProvider = CredentialsProvider({
     password: { label: 'Password', type: 'password' }
   },
   async authorize(credentials) {
-    if (!credentials?.email || !credentials?.password) {
-      throw new Error('Invalid credentials');
+    if (typeof credentials?.email !== 'string' || typeof credentials?.password !== 'string' || !credentials.email || !credentials.password) {
+      return null;
     }
 
     const user = await prisma.user.findUnique({
@@ -36,17 +40,17 @@ const credentialsProvider = CredentialsProvider({
     });
 
     if (!user || !user.password) {
-      throw new Error('Invalid credentials');
+      return null;
     }
 
     const isValid = await bcrypt.compare(credentials.password, user.password);
     if (!isValid) {
-      throw new Error('Invalid credentials');
+      return null;
     }
 
     // Check if user account is approved
     if (!user.isApproved) {
-      throw new Error('ACCOUNT_PENDING_APPROVAL');
+      throw new PendingApprovalError();
     }
 
     return {
@@ -60,7 +64,7 @@ const credentialsProvider = CredentialsProvider({
 });
 
 // Function to create dynamic auth options with Google SSO from database
-export async function createAuthOptions(): Promise<NextAuthOptions> {
+export async function createAuthOptions(): Promise<NextAuthConfig> {
   const providers: any[] = [credentialsProvider];
 
   // Try to get Google config from database first
@@ -88,6 +92,11 @@ export async function createAuthOptions(): Promise<NextAuthOptions> {
   }
 
   return {
+    trustHost: true,
+    cookies: {
+      state: { name: 'authjs.state', options: { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production' } },
+      pkceCodeVerifier: { name: 'authjs.pkce.code_verifier', options: { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production' } },
+    },
     adapter: PrismaAdapter(prisma),
     providers,
     session: {
@@ -98,6 +107,11 @@ export async function createAuthOptions(): Promise<NextAuthOptions> {
       error: '/login'
     },
     callbacks: {
+      async redirect({ url, baseUrl }) {
+        if (url.startsWith('/')) return `${baseUrl}${url}`;
+        if (new URL(url).origin === baseUrl) return url;
+        return baseUrl;
+      },
       async jwt({ token, user, account }) {
         if (user) {
           token.id = user.id;
@@ -144,61 +158,7 @@ export async function createAuthOptions(): Promise<NextAuthOptions> {
         return true;
       }
     },
-    secret: process.env.NEXTAUTH_SECRET
+    secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
   };
 }
 
-// Static authOptions for places that need it (credentials only fallback)
-export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
-  providers: [credentialsProvider],
-  session: {
-    strategy: 'jwt'
-  },
-  pages: {
-    signIn: '/login',
-    error: '/login'
-  },
-  callbacks: {
-    async jwt({ token, user, account }) {
-      if (user) {
-        token.id = user.id;
-        token.role = (user as any).role || 'USER';
-      }
-      if (account?.provider === 'google' && token.email) {
-        const dbUser = await prisma.user.findUnique({
-          where: { email: token.email }
-        });
-        if (dbUser) {
-          token.role = dbUser.role;
-          token.id = dbUser.id;
-        }
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
-      }
-      return session;
-    },
-    async signIn({ account, profile, user }) {
-      if (account?.provider === 'google') {
-        if (!((profile as any)?.email_verified ?? true)) {
-          return false;
-        }
-        if (user?.email) {
-          const dbUser = await prisma.user.findUnique({
-            where: { email: user.email }
-          });
-          if (dbUser && !dbUser.isApproved) {
-            return '/login?error=ACCOUNT_PENDING_APPROVAL';
-          }
-        }
-      }
-      return true;
-    }
-  },
-  secret: process.env.NEXTAUTH_SECRET
-};

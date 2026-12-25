@@ -3,8 +3,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 120;
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { generateChapterTitle } from '@/lib/chapter-title';
 import { isPlaceholderChapterTitle } from '@/lib/export-clean';
@@ -14,8 +13,8 @@ interface InChapter { chapterNumber: number; title?: string | null; content?: st
 // Fills in real names for chapters whose title is missing or just "Chapter N".
 // Returns { titles: { [chapterNumber]: title } } for the chapters it named.
 export async function POST(req: NextRequest) {
-  const auth = await getServerSession(authOptions);
-  if (!auth?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const body = await req.json();

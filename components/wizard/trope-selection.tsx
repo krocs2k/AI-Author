@@ -8,12 +8,9 @@ import { Input } from '@/components/ui/input';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Sparkles, TrendingUp, Search, CheckCircle, RefreshCw, ArrowRight, Flame, Star } from 'lucide-react';
 
-export interface Trope {
-  id: string;
-  name: string;
-  description: string;
-  popularity: number;
-}
+import type { Trope } from '@/lib/types';
+export type { Trope } from '@/lib/types';
+import { IdeaEvidence } from './idea-evidence';
 
 interface TropeSelectionProps {
   genre?: string;
@@ -55,12 +52,12 @@ export function TropeSelection({
     if (!searchTerm.trim()) return tropes;
     const lower = searchTerm.toLowerCase();
     return tropes.filter(
-      t => t.name.toLowerCase().includes(lower) || t.description.toLowerCase().includes(lower)
+      t => t.isOriginal || t.name.toLowerCase().includes(lower) || t.description.toLowerCase().includes(lower)
     );
   }, [tropes, searchTerm]);
 
   const sortedTropes = useMemo(() => {
-    return [...filteredTropes].sort((a, b) => b.popularity - a.popularity);
+    return [...filteredTropes].sort((a, b) => Number(!!b.isOriginal) - Number(!!a.isOriginal) || (a.recommendationRank && b.recommendationRank ? a.recommendationRank - b.recommendationRank : b.popularity - a.popularity));
   }, [filteredTropes]);
 
   return (
@@ -71,8 +68,7 @@ export function TropeSelection({
           Choose Your Story Trope
         </h2>
         <p className="text-gray-400 max-w-2xl mx-auto">
-          Select a popular trope to shape your {genre} story. These are the most beloved and commercially
-          successful storytelling patterns that readers actively seek out.
+          {tropes?.some(t => t.isOriginal) ? 'Original preserves your exact idea. Creative variations are ranked by editorial appeal, not a measured success probability. Source links show the limited bestseller comparisons used.' : `Select a popular trope to shape your ${genre} story.`}
         </p>
       </div>
 
@@ -83,6 +79,8 @@ export function TropeSelection({
           <p className="text-gray-400 text-sm">Discovering the most popular tropes for {genre}...</p>
         </div>
       )}
+
+      {!isLoading && !tropes?.length && <div className="text-center"><Button onClick={onRegenerateTropes}>Generate tropes</Button></div>}
 
       {/* Tropes Grid */}
       {tropes && tropes.length > 0 && (
@@ -150,7 +148,11 @@ export function TropeSelection({
               const popBadge = getPopularityBadge(trope.popularity);
 
               return (
-                <button
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onTropeSelect(trope); } }}
                   key={trope.id}
                   onClick={() => onTropeSelect(trope)}
                   className={`text-left rounded-lg border p-4 transition-all duration-200 hover:scale-[1.02] ${
@@ -166,17 +168,17 @@ export function TropeSelection({
                       {isSelected && <CheckCircle className="h-3.5 w-3.5 inline mr-1.5 text-teal-400" />}
                       {trope.name}
                     </h3>
-                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 flex-shrink-0 ${popBadge.className}`}>
+                    {trope.isOriginal !== undefined ? <Badge className="bg-teal-500/20 text-teal-200">{trope.isOriginal ? 'Original' : trope.recommendationRank ? `Variation #${trope.recommendationRank}` : 'Creative suggestion'}</Badge> : <Badge variant="outline" className={`text-[10px] px-1.5 py-0 flex-shrink-0 ${popBadge.className}`}>
                       {trope.popularity >= 95 && <Flame className="h-2.5 w-2.5 mr-0.5" />}
                       {trope.popularity >= 90 && trope.popularity < 95 && <TrendingUp className="h-2.5 w-2.5 mr-0.5" />}
                       {trope.popularity >= 85 && trope.popularity < 90 && <Star className="h-2.5 w-2.5 mr-0.5" />}
                       {popBadge.label}
-                    </Badge>
+                    </Badge>}
                   </div>
-                  <p className="text-xs text-gray-400 leading-relaxed">
+                  <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
                     {trope.description}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5">
+                  {trope.isOriginal !== undefined ? <IdeaEvidence option={trope} /> : <div className="mt-2 flex items-center gap-1.5">
                     <div className="flex-1 h-1 bg-gray-700 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
@@ -190,8 +192,8 @@ export function TropeSelection({
                     <span className={`text-[10px] font-mono ${getPopularityColor(trope.popularity)}`}>
                       {trope.popularity}%
                     </span>
-                  </div>
-                </button>
+                  </div>}
+                </div>
               );
             })}
           </div>

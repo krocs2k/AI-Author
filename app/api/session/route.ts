@@ -1,25 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
+import { MAX_STORY_IDEA_LENGTH } from '@/lib/story-idea-types';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const authSession = await getServerSession(authOptions);
+    const authSession = await auth();
     const rawUserId = (authSession?.user as any)?.id || null;
 
-    // Guard against a stale/mismatched login token that references a user id
-    // which no longer exists in this database (e.g. after the DB was recreated
-    // or the admin account was regenerated). Using such an id as a foreign key
-    // throws a P2003 constraint error -> 500. If the user cannot be found, fall
-    // back to an anonymous session so the wizard never crashes.
+    // Verify the user still exists. Private story ideas must belong to a signed-in user;
+    // stale login tokens should prompt reauthentication, not create anonymous books.
     let userId: string | null = null;
     if (rawUserId) {
       const existing = await prisma.user.findUnique({ where: { id: rawUserId }, select: { id: true } });
       userId = existing ? existing.id : null;
     }
+
+    if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
 
     let body: any = {};
     try { body = await request.json(); } catch {}
@@ -56,6 +55,8 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    const userId = ((await auth())?.user as any)?.id;
+    if (!userId) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get('sessionId');
 
@@ -63,8 +64,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Session ID required' }, { status: 400 });
     }
 
-    const session = await prisma.bookSession.findUnique({
-      where: { id: sessionId },
+    const session = await prisma.bookSession.findFirst({
+      where: { id: sessionId, userId },
       include: { chapters: true },
     });
 
@@ -81,14 +82,19 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const userId = ((await auth())?.user as any)?.id;
+    if (!userId) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
     const { sessionId, chapters, selectedSynopsisId, selectedTitleId, ...updateData } = await request.json();
+    if (updateData.storyIdea !== undefined && (typeof updateData.storyIdea !== 'string' || updateData.storyIdea.length > MAX_STORY_IDEA_LENGTH)) {
+      return NextResponse.json({ error: 'Story idea must be text of no more than 20,000 characters.' }, { status: 400 });
+    }
 
     if (!sessionId) {
       return NextResponse.json({ error: 'Session ID required' }, { status: 400 });
     }
 
     // Fields that exist in client types but not in database schema
-    const clientOnlyFields = ['selectedSynopsisId', 'selectedTitleId', 'chapters', 'characterRecommendations', 'chapterRecommendations'];
+    const clientOnlyFields = ['id', 'userId', 'user', 'createdAt', 'updatedAt', 'selectedSynopsisId', 'selectedTitleId', 'chapters', 'characterRecommendations', 'chapterRecommendations'];
 
     // Filter out undefined/null values and client-only fields
     const cleanedData = Object.fromEntries(
@@ -99,8 +105,10 @@ export async function PUT(request: NextRequest) {
       })
     );
 
+    const ownedSession = await prisma.bookSession.findFirst({ where: { id: sessionId, userId }, select: { id: true } });
+    if (!ownedSession) return NextResponse.json({ error: 'Session not found.' }, { status: 404 });
     const session = await prisma.bookSession.update({
-      where: { id: sessionId },
+      where: { id: sessionId, userId },
       data: cleanedData,
       include: { chapters: true },
     });

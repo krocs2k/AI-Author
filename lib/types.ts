@@ -6,7 +6,16 @@ export interface Genre {
   icon: string;
 }
 
-export interface Synopsis {
+import type { IdeaOptionMetadata } from './story-idea-types';
+
+export interface Trope extends IdeaOptionMetadata {
+  id: string;
+  name: string;
+  description: string;
+  popularity: number;
+}
+
+export interface Synopsis extends IdeaOptionMetadata {
   id: string;
   content: string;
   successProbability: number;
@@ -172,8 +181,9 @@ export interface BookSession {
   genreAnalysis?: GenreAnalysis;
   authorAnalysis?: AuthorAnalysis;
   customTopic?: string;
-  tropes?: Array<{ id: string; name: string; description: string; popularity: number }>;
-  selectedTrope?: { id: string; name: string; description: string; popularity: number } | null;
+  storyIdea?: string;
+  tropes?: Trope[];
+  selectedTrope?: Trope | null;
   selectedSynopsis?: string;
   selectedSynopsisId?: string;
   synopses?: Synopsis[];

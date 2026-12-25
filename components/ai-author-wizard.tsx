@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { CurrentYear } from '@/components/current-year';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -57,6 +58,10 @@ export default function AIAuthorWizard() {
   const isAdmin = (userSession?.user as any)?.role === 'ADMIN';
   
   const [sessionId, setSessionId] = useState<string>('');
+  const [ideaError, setIdeaError] = useState('');
+  const pendingSaveRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const tropeRequestRef = useRef(false);
+  const synopsisRequestRef = useRef(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [session, setSession] = useState<Partial<BookSession>>({});
@@ -149,10 +154,12 @@ export default function AIAuthorWizard() {
               selectedGenres: data.selectedGenres,
               genreAnalysis: data.genreAnalysis,
               authorAnalysis: data.authorAnalysis,
+              storyIdea: data.storyIdea || '',
               customTopic: data.customTopic,
               tropes: data.tropes,
               selectedTrope: data.selectedTrope,
               selectedSynopsis: data.selectedSynopsis,
+              selectedSynopsisId: data.synopses?.find((s: any) => s.content === data.selectedSynopsis)?.id,
               synopses: data.synopses,
               selectedTitle: data.selectedTitle,
               customTitle: data.customTitle,
@@ -244,23 +251,28 @@ export default function AIAuthorWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateSession = async (updates: Partial<BookSession>) => {
-    if (!sessionId) return;
-    
-    try {
-      const updatedSession = { ...session, ...updates };
-      setSession(updatedSession);
-      setSaveStatus('saving');
-      const res = await fetch('/api/session', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, ...updates }),
-      });
-      setSaveStatus(res.ok ? 'saved' : 'error');
-    } catch (error) {
-      console.error('Failed to update session:', error);
-      setSaveStatus('error');
-    }
+  const updateSession = async (updates: Partial<BookSession>): Promise<boolean> => {
+    if (!sessionId) return false;
+    setSession(prev => ({ ...prev, ...updates }));
+    setSaveStatus('saving');
+    // Serialize saves so a slow earlier edit cannot overwrite a newer idea/selection.
+    const save = pendingSaveRef.current.then(async () => {
+      try {
+        const res = await fetch('/api/session', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, ...updates }),
+        });
+        if (!res.ok) console.error('Session save failed:', res.status);
+        setSaveStatus(res.ok ? 'saved' : 'error');
+        return res.ok;
+      } catch (error) {
+        console.error('Failed to update session:', error);
+        setSaveStatus('error');
+        return false;
+      }
+    });
+    pendingSaveRef.current = save;
+    return save;
   };
 
   const startNewSession = async () => {
@@ -315,13 +327,24 @@ export default function AIAuthorWizard() {
     return [];
   };
 
+  const clearedIdeaChoices = { tropes: [], selectedTrope: null, synopses: [], selectedSynopsis: '', selectedSynopsisId: '' };
+  const handleStoryIdeaChange = (storyIdea: string) => {
+    setSession(prev => ({ ...prev, storyIdea, ...clearedIdeaChoices }));
+    setSaveStatus('idle');
+    setIdeaError('');
+  };
+  const saveStoryIdea = () => updateSession({ storyIdea: session.storyIdea || '', tropes: session.tropes || [], selectedTrope: session.selectedTrope || null, synopses: session.synopses || [], selectedSynopsis: session.selectedSynopsis || '' });
+  const handleApplyGenres = (ids: string[]) => {
+    updateSession({ selectedGenres: ids, selectedGenre: buildGenreLabel(ids), ...clearedIdeaChoices });
+  };
+
   const handleGenreToggle = (genreId: string) => {
     const current = getSelectedGenreIds();
     const next = current.includes(genreId)
       ? current.filter((g) => g !== genreId)
       : [...current, genreId];
     const label = buildGenreLabel(next);
-    updateSession({ selectedGenres: next, selectedGenre: label || undefined });
+    updateSession({ selectedGenres: next, selectedGenre: label, ...clearedIdeaChoices });
   };
 
   const handleGenreNext = async () => {
@@ -330,7 +353,20 @@ export default function AIAuthorWizard() {
       return;
     }
     
+    setIdeaError('');
     setIsLoading({ genre: true });
+    if (!(await saveStoryIdea())) {
+      setIdeaError('Could not save your idea. Please retry before continuing.');
+      setIsLoading({});
+      return;
+    }
+    // Idea-based recommendations use the sourced comparison set, not legacy genre estimates.
+    if (session.storyIdea?.trim()) {
+      if (await updateSession({ currentStep: 2 })) setCurrentStep(2);
+      else setIdeaError('Could not save your progress. Please retry.');
+      setIsLoading({});
+      return;
+    }
     startProgress('genreAnalysis');
     
     try {
@@ -400,8 +436,7 @@ export default function AIAuthorWizard() {
       completeProgress();
       setCurrentStep(2);
       
-      // Auto-fetch tropes for the selected genre
-      fetchTropes(session.selectedGenre!);
+      // The step-entry effect fetches tropes once after navigation.
       
       console.log('Genre analysis complete, moving to step 2 (tropes)');
       
@@ -415,29 +450,31 @@ export default function AIAuthorWizard() {
 
   // Step 2: Trope Selection
   const fetchTropes = async (genreId: string) => {
+    if (tropeRequestRef.current) return;
+    tropeRequestRef.current = true;
     setIsLoading(prev => ({ ...prev, tropes: true }));
+    setIdeaError('');
     try {
       const response = await fetch('/api/generate-tropes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ genre: genreId }),
+        body: JSON.stringify({ genre: genreId, storyIdea: session.storyIdea }),
       });
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.tropes) {
-          setSession(prev => ({ ...prev, tropes: data.tropes }));
-        }
-      }
+      const data = await response.json();
+      if (!response.ok || !data.success || !Array.isArray(data.tropes)) throw new Error(data.error || 'Could not generate tropes. Please retry.');
+      if (!(await updateSession({ ...clearedIdeaChoices, tropes: data.tropes }))) setIdeaError('Options generated, but could not be saved. Please retry.');
     } catch (error) {
       console.error('Failed to fetch tropes:', error);
+      setIdeaError(error instanceof Error ? error.message : 'Could not generate tropes. Please retry.');
     } finally {
+      tropeRequestRef.current = false;
       setIsLoading(prev => ({ ...prev, tropes: false }));
     }
   };
 
   const handleTropeSelect = (trope: Trope) => {
     setSession(prev => ({ ...prev, selectedTrope: trope }));
-    updateSession({ selectedTrope: trope });
+    updateSession({ selectedTrope: trope, synopses: [], selectedSynopsis: '', selectedSynopsisId: '' });
   };
 
   const handleRegenerateTropes = () => {
@@ -465,6 +502,9 @@ export default function AIAuthorWizard() {
   };
 
   const handleGenerateSynopses = async () => {
+    if (synopsisRequestRef.current) return;
+    synopsisRequestRef.current = true;
+    setIdeaError('');
     setIsLoading({ synopses: true });
     startProgress('synopsisGeneration');
     
@@ -479,7 +519,9 @@ export default function AIAuthorWizard() {
         body: JSON.stringify({
           genre: session.selectedGenre,
           customTopic: session.customTopic,
+          storyIdea: session.storyIdea,
           selectedTrope: session.selectedTrope ? {
+            isOriginal: session.selectedTrope.isOriginal,
             name: session.selectedTrope.name,
             description: session.selectedTrope.description,
           } : undefined,
@@ -503,20 +545,20 @@ export default function AIAuthorWizard() {
       const synopses = await response.json();
       
       // Step 4: Scoring
-      advanceProgress('Calculating probabilities');
+      advanceProgress(session.storyIdea ? 'Preparing Original and ranked variations' : 'Calculating probabilities');
       await new Promise(r => setTimeout(r, 400));
       
       // Ensure we always have an array
       const validSynopses = Array.isArray(synopses) ? synopses : [];
       
-      await updateSession({ synopses: validSynopses });
+      if (!(await updateSession({ synopses: validSynopses, selectedSynopsis: '', selectedSynopsisId: '' }))) setIdeaError('Synopses generated, but could not be saved. Please retry.');
       completeProgress();
     } catch (error) {
       console.error('Synopsis generation failed:', error);
       hideProgress();
-      // Set empty array as fallback to prevent runtime errors
-      await updateSession({ synopses: [] });
+      setIdeaError('Could not generate synopses. Your idea and any previous options are unchanged. Please retry.');
     } finally {
+      synopsisRequestRef.current = false;
       setIsLoading({});
     }
   };
@@ -581,14 +623,14 @@ export default function AIAuthorWizard() {
 
   // Generate synopses on step entry
   useEffect(() => {
-    if (currentStep === 3 && !session.synopses && session.selectedGenre) {
+    if (currentStep === 3 && !session.synopses?.length && session.selectedGenre) {
       handleGenerateSynopses();
     }
   }, [currentStep, session.selectedGenre]);
 
   // Fetch tropes on step entry (e.g. when resuming a session)
   useEffect(() => {
-    if (currentStep === 2 && !session.tropes && session.selectedGenre) {
+    if (currentStep === 2 && !session.tropes?.length && session.selectedGenre) {
       fetchTropes(session.selectedGenre);
     }
   }, [currentStep, session.selectedGenre]);
@@ -1493,7 +1535,7 @@ export default function AIAuthorWizard() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => signOut({ callbackUrl: '/login' })}
+              onClick={() => signOut({ redirectTo: '/login' })}
               className="text-gray-400 hover:text-white"
             >
               <LogOut className="h-4 w-4 mr-2" />
@@ -1518,8 +1560,13 @@ export default function AIAuthorWizard() {
         />
         
         <div className="max-w-7xl mx-auto">
+          {ideaError && currentStep <= 3 && <p role="alert" className="mb-4 rounded-lg bg-red-900/30 p-4 text-red-200">{ideaError}</p>}
           {currentStep === 1 && (
             <GenreSelection
+              storyIdea={session.storyIdea || ''}
+              onStoryIdeaChange={handleStoryIdeaChange}
+              onSaveIdea={saveStoryIdea}
+              onApplyGenres={handleApplyGenres}
               selectedGenres={selectedGenreIds}
               onGenreToggle={handleGenreToggle}
               onNext={handleGenreNext}
@@ -1541,6 +1588,7 @@ export default function AIAuthorWizard() {
           
           {currentStep === 3 && (
             <SynopsisGeneration
+              hasStoryIdea={!!session.storyIdea?.trim()}
               genreAnalysis={session.genreAnalysis}
               authorAnalysis={session.authorAnalysis}
               synopses={session.synopses}
@@ -1651,7 +1699,7 @@ export default function AIAuthorWizard() {
         <div className="container mx-auto px-4 py-6">
           <div className="max-w-6xl mx-auto text-center">
             <p className="text-sm text-gray-400">
-              © {new Date().getFullYear()} AI Author. All rights reserved.
+              © <CurrentYear /> AI Author. All rights reserved.
             </p>
           </div>
         </div>

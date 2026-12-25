@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/auth';
 import { generateStoryBibleForSeries } from '@/lib/story-bible';
 
 export const dynamic = 'force-dynamic';
@@ -10,16 +9,16 @@ export const maxDuration = 60;
 // GET - fetch the story bible for a series
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
     const userId = (session?.user as any)?.id;
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     // Verify series ownership
     const series = await prisma.series.findFirst({
-      where: { id: params.id, userId },
+      where: { id: (await params).id, userId },
       include: {
         storyBible: true,
         books: {
@@ -44,14 +43,14 @@ export async function GET(
 // PUT - manually update story bible sections
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
     const userId = (session?.user as any)?.id;
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const series = await prisma.series.findFirst({ where: { id: params.id, userId } });
+    const series = await prisma.series.findFirst({ where: { id: (await params).id, userId } });
     if (!series) return NextResponse.json({ error: 'Series not found' }, { status: 404 });
 
     const body = await req.json();
@@ -67,8 +66,8 @@ export async function PUT(
     }
 
     const bible = await prisma.storyBible.upsert({
-      where: { seriesId: params.id },
-      create: { seriesId: params.id, ...data },
+      where: { seriesId: (await params).id },
+      create: { seriesId: (await params).id, ...data },
       update: data,
     });
 
@@ -82,20 +81,20 @@ export async function PUT(
 // POST - auto-generate / refresh story bible from book data using LLM
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
     const userId = (session?.user as any)?.id;
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     // Verify series ownership
-    const series = await prisma.series.findFirst({ where: { id: params.id, userId } });
+    const series = await prisma.series.findFirst({ where: { id: (await params).id, userId } });
     if (!series) return NextResponse.json({ error: 'Series not found' }, { status: 404 });
 
     const { bookId } = await req.json().catch(() => ({}));
 
-    const bible = await generateStoryBibleForSeries({ seriesId: params.id, bookId });
+    const bible = await generateStoryBibleForSeries({ seriesId: (await params).id, bookId });
 
     return NextResponse.json(bible);
   } catch (error: any) {

@@ -172,13 +172,13 @@ export function TitlePlanning({
                     </div>
                     <div className="bg-gray-800/50 rounded-lg p-2 text-center">
                       <p className="text-xs text-gray-400">Words/Chapter</p>
-                      <p className="text-xl font-bold text-blue-400">{recommendations.recommendedWordsPerChapter.toLocaleString()}</p>
+                      <p className="text-xl font-bold text-blue-400">{recommendations.recommendedWordsPerChapter.toLocaleString('en-US')}</p>
                     </div>
                   </div>
 
                   <div className="bg-gray-800/50 rounded-lg p-2 text-center">
                     <p className="text-xs text-gray-400">Target Total Words</p>
-                    <p className="text-xl font-bold text-teal-400">{recommendations.totalWordTarget.toLocaleString()}</p>
+                    <p className="text-xl font-bold text-teal-400">{recommendations.totalWordTarget.toLocaleString('en-US')}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -247,10 +247,10 @@ export function TitlePlanning({
                               {book.chapterCount} chapters
                             </Badge>
                             <Badge variant="outline" className="text-xs bg-gray-700/50">
-                              ~{book.avgWordsPerChapter.toLocaleString()} words/ch
+                              ~{book.avgWordsPerChapter.toLocaleString('en-US')} words/ch
                             </Badge>
                             <Badge variant="outline" className="text-xs bg-gray-700/50">
-                              {book.totalWords.toLocaleString()} total
+                              {book.totalWords.toLocaleString('en-US')} total
                             </Badge>
                           </div>
                           <p className="text-xs text-gray-500 mt-1 italic">{book.structure}</p>
@@ -360,7 +360,7 @@ export function TitlePlanning({
                 </div>
                 {recommendations && effectiveWords !== recommendations.recommendedWordsPerChapter && (
                   <p className="text-xs text-amber-400 mt-1">
-                    Recommended: {recommendations.recommendedWordsPerChapter.toLocaleString()} words
+                    Recommended: {recommendations.recommendedWordsPerChapter.toLocaleString('en-US')} words
                   </p>
                 )}
               </CardContent>
@@ -376,7 +376,7 @@ export function TitlePlanning({
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-gray-400 text-sm">Total Words</span>
-                    <span className="text-2xl font-bold text-teal-400">{totalWords.toLocaleString()}</span>
+                    <span className="text-2xl font-bold text-teal-400">{totalWords.toLocaleString('en-US')}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-gray-400 text-sm flex items-center gap-1">

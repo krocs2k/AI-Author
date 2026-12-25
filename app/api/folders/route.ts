@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 async function requireUserId() {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   const id = (session?.user as any)?.id as string | undefined;
   return id || null;
 }

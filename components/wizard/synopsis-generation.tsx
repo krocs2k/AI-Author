@@ -8,9 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Synopsis, GenreAnalysis, AuthorAnalysis } from '@/lib/types';
+import { IdeaEvidence } from './idea-evidence';
 import { RefreshCw, TrendingUp, Users, BookOpen, CheckCircle } from 'lucide-react';
 
 interface SynopsisGenerationProps {
+  hasStoryIdea?: boolean;
   genreAnalysis?: GenreAnalysis;
   authorAnalysis?: AuthorAnalysis;
   synopses?: Synopsis[];
@@ -25,6 +27,7 @@ interface SynopsisGenerationProps {
 }
 
 export function SynopsisGeneration({
+  hasStoryIdea,
   genreAnalysis,
   authorAnalysis,
   synopses,
@@ -41,16 +44,17 @@ export function SynopsisGeneration({
     <div className="max-w-7xl mx-auto">
       <div className="text-center mb-8">
         <h2 className="text-3xl font-bold text-gray-100 mb-4">
-          Research Analysis Complete
+          {hasStoryIdea ? 'Your Idea, Your Possibilities' : 'Research Analysis Complete'}
         </h2>
         <p className="text-lg text-gray-400">
-          Based on our analysis, here are your custom book concepts
+          {hasStoryIdea ? 'Original keeps your exact idea—even if you selected a different trope. The other options are creative variations, ranked by editorial judgment, with sources where a close comparison exists.' : 'Based on our analysis, here are your custom book concepts'}
         </p>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8 mb-8">
         {/* Analysis Results */}
         <div className="lg:col-span-1 space-y-4">
+          {hasStoryIdea ? <Card><CardHeader><CardTitle className="text-teal-300">About these recommendations</CardTitle></CardHeader><CardContent className="text-sm text-gray-300 space-y-3"><p>Comparisons use a limited, sourced reference set, reviewed December 25, 2026. Only original publication dates within the last five years qualify at generation time.</p><p>Ranking reflects editorial judgment among these ideas, not measured odds of bestseller success. If no close comparable exists, the option says so.</p><p>Your Original is preserved word-for-word. Missing story details remain yours to decide.</p></CardContent></Card> : <>
           <Card className="border-teal-500/20">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-teal-400">
@@ -72,7 +76,7 @@ export function SynopsisGeneration({
               <div>
                 <h4 className="font-semibold text-gray-200 mb-1">Average Structure</h4>
                 <p className="text-sm text-gray-400">
-                  {genreAnalysis?.avgChapters || 20} chapters, {genreAnalysis?.avgWordsPerChapter?.toLocaleString() || '3,500'} words each
+                  {genreAnalysis?.avgChapters || 20} chapters, {genreAnalysis?.avgWordsPerChapter?.toLocaleString('en-US') || '3,500'} words each
                 </p>
               </div>
             </CardContent>
@@ -104,6 +108,7 @@ export function SynopsisGeneration({
               </div>
             </CardContent>
           </Card>
+          </>}
         </div>
 
         {/* Synopsis Generation */}
@@ -157,12 +162,13 @@ export function SynopsisGeneration({
                     <CardContent className="p-4">
                       <div className="flex justify-between items-start mb-3">
                         <Badge variant="success" className="text-xs">
-                          {synopsis.successProbability}% Success Probability
+                          {synopsis.isOriginal !== undefined ? synopsis.isOriginal ? 'Original' : synopsis.recommendationRank ? `Creative variation #${synopsis.recommendationRank}` : 'Creative suggestion — no close comparable' : `${synopsis.successProbability}% Success Probability`}
                         </Badge>
                       </div>
-                      <p className="text-sm leading-relaxed text-gray-300">
+                      <p className="text-sm leading-relaxed text-gray-300 whitespace-pre-wrap">
                         {synopsis.content}
                       </p>
+                      {synopsis.isOriginal !== undefined && <IdeaEvidence option={synopsis} />}
                     </CardContent>
                   </Card>
                 ))

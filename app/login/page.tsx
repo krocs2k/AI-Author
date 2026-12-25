@@ -50,7 +50,7 @@ function LoginContent() {
       });
 
       if (result?.error) {
-        if (result.error === 'ACCOUNT_PENDING_APPROVAL') {
+        if (result.code === 'ACCOUNT_PENDING_APPROVAL') {
           setPendingApproval(true);
         } else {
           setError('Invalid email or password');
@@ -72,7 +72,7 @@ function LoginContent() {
   };
 
   const handleGoogleSignIn = () => {
-    signIn('google', { callbackUrl: '/dashboard?welcome=1' });
+    signIn('google', { redirectTo: '/dashboard?welcome=1' });
   };
 
   return (

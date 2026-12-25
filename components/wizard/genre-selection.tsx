@@ -8,15 +8,22 @@ import { BOOK_GENRES } from '@/lib/genres';
 import { Genre } from '@/lib/types';
 import * as LucideIcons from 'lucide-react';
 import { Check, Sparkles } from 'lucide-react';
+import { StoryIdeaInput } from './story-idea-input';
+import { MAX_STORY_IDEA_LENGTH } from '@/lib/story-idea-types';
 
 interface GenreSelectionProps {
+  storyIdea: string;
+  onStoryIdeaChange: (text: string) => void;
+  onSaveIdea: () => Promise<boolean>;
+  onApplyGenres: (ids: string[]) => void;
   selectedGenres?: string[];
   onGenreToggle: (genreId: string) => void;
   onNext: () => void;
   isLoading?: boolean;
 }
 
-export function GenreSelection({ selectedGenres = [], onGenreToggle, onNext, isLoading }: GenreSelectionProps) {
+export function GenreSelection({ storyIdea, onStoryIdeaChange, onSaveIdea, onApplyGenres, selectedGenres = [], onGenreToggle, onNext, isLoading }: GenreSelectionProps) {
+  const [ideaBusy, setIdeaBusy] = useState(false);
   const [hoveredGenre, setHoveredGenre] = useState<string | null>(null);
 
   const getIcon = (iconName: string) => {
@@ -44,6 +51,8 @@ export function GenreSelection({ selectedGenres = [], onGenreToggle, onNext, isL
         </p>
       </div>
 
+      <StoryIdeaInput value={storyIdea} onChange={onStoryIdeaChange} onSave={onSaveIdea} onApplyGenres={onApplyGenres} onBusyChange={setIdeaBusy} disabled={isLoading} />
+
       {/* Selected / hybrid summary */}
       {selectedNames.length > 0 && (
         <div className="mb-6 flex items-center justify-center">
@@ -68,7 +77,12 @@ export function GenreSelection({ selectedGenres = [], onGenreToggle, onNext, isL
                   ? 'border-teal-500 bg-teal-500/10'
                   : 'border-gray-700 hover:border-gray-600'
               }`}
-              onClick={() => onGenreToggle(genre.id)}
+              onClick={() => { if (!isLoading && !ideaBusy) onGenreToggle(genre.id); }}
+              role="checkbox"
+              aria-checked={selected}
+              aria-disabled={!!isLoading || ideaBusy}
+              tabIndex={0}
+              onKeyDown={e => { if (!isLoading && !ideaBusy && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGenreToggle(genre.id); } }}
               onMouseEnter={() => setHoveredGenre(genre.id)}
               onMouseLeave={() => setHoveredGenre(null)}
             >
@@ -94,13 +108,13 @@ export function GenreSelection({ selectedGenres = [], onGenreToggle, onNext, isL
       <div className="text-center">
         <Button
           onClick={onNext}
-          disabled={selectedGenres.length === 0 || isLoading}
+          disabled={selectedGenres.length === 0 || isLoading || ideaBusy || storyIdea.length > MAX_STORY_IDEA_LENGTH}
           size="lg"
           className="px-8"
         >
           {isLoading
-            ? 'Analyzing Genre...'
-            : isHybrid
+            ? (storyIdea.trim() ? 'Saving your idea…' : 'Analyzing Genre...')
+            : storyIdea.trim() ? 'Save Idea & Generate Tropes' : isHybrid
               ? 'Analyze Hybrid Genre & Continue'
               : 'Analyze Genre & Continue'}
         </Button>

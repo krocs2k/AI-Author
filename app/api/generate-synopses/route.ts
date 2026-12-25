@@ -2,11 +2,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { routeLLMClient } from '@/lib/routellm';
 import { withNovelSystemBible } from '@/lib/routellm/config-loader';
+import { generateIdeaOptions } from '@/lib/story-idea-generation';
+import { auth } from '@/auth';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   let genre = '';
   try {
+    if (!(await auth())?.user) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
     const body = await request.json();
+    if (body.storyIdea) {
+      try { return NextResponse.json(await generateIdeaOptions('synopses', body)); }
+      catch (error) {
+        console.error('Idea-based synopsis generation failed:', error);
+        return NextResponse.json({ error: 'Could not generate story-specific synopses. Your idea is unchanged. Please retry.' }, { status: 502 });
+      }
+    }
     genre = body.genre;
     const { customTopic, selectedTrope, genreAnalysis, seriesContext } = body;
 

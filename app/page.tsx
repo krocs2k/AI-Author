@@ -1,5 +1,6 @@
 'use client';
 
+import { CurrentYear } from '@/components/current-year';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -123,7 +124,7 @@ export default function Home() {
               <span className="font-display text-lg font-semibold text-gray-200">AI Author</span>
             </div>
             <p className="text-sm text-gray-500">
-              © {new Date().getFullYear()} AI Author. All rights reserved.
+              © <CurrentYear /> AI Author. All rights reserved.
             </p>
           </div>
         </div>

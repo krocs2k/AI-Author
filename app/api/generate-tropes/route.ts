@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { routeLLMClient } from '@/lib/routellm';
+import { generateIdeaOptions } from '@/lib/story-idea-generation';
+import { auth } from '@/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,7 +82,18 @@ function getGenreFamily(genre: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const { genre } = await request.json();
+    if (!(await auth())?.user) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
+    const body = await request.json();
+    const { genre } = body;
+    if (body.storyIdea) {
+      try {
+        const tropes = await generateIdeaOptions('tropes', body);
+        return NextResponse.json({ success: true, tropes });
+      } catch (error) {
+        console.error('Idea-based trope generation failed:', error);
+        return NextResponse.json({ error: 'Could not generate story-specific tropes. Your idea is unchanged. Please retry.' }, { status: 502 });
+      }
+    }
 
     if (!genre) {
       return NextResponse.json({ error: 'Genre is required' }, { status: 400 });

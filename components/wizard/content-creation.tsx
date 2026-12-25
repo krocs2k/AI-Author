@@ -136,7 +136,7 @@ export function ContentCreation({
             <div className="flex justify-between items-center mb-4">
               <div className="flex gap-2">
                 <Badge variant="success">94%+ Humanized</Badge>
-                <Badge variant="outline">{forwardWordCount?.toLocaleString()} words</Badge>
+                <Badge variant="outline">{forwardWordCount?.toLocaleString('en-US')} words</Badge>
               </div>
               <div className="flex gap-2">
                 <Button
@@ -213,8 +213,8 @@ export function ContentCreation({
                         Chapter {chapterNumber}
                         {chapter && (
                           <span className="ml-2 text-sm text-gray-400">
-                            ({chapter.wordCount?.toLocaleString()} words
-                            {chapter.wordTarget && ` / ${chapter.wordTarget?.toLocaleString()} target`})
+                            ({chapter.wordCount?.toLocaleString('en-US')} words
+                            {chapter.wordTarget && ` / ${chapter.wordTarget?.toLocaleString('en-US')} target`})
                           </span>
                         )}
                       </h4>

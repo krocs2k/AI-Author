@@ -193,10 +193,10 @@ export function ReportingTab() {
                         <tr key={m.model} className="text-gray-200 border-b border-gray-800">
                           <td className="py-2 pr-2 font-mono text-xs">{m.model}</td>
                           <td className="py-2 pr-2"><Badge variant="outline" className="border-gray-600 text-gray-300">{m.provider}</Badge></td>
-                          <td className="text-right py-2 pr-2">{m.calls.toLocaleString()}</td>
+                          <td className="text-right py-2 pr-2">{m.calls.toLocaleString('en-US')}</td>
                           <td className="text-right py-2 pr-2 text-teal-400">{m.cacheHits}</td>
-                          <td className="text-right py-2 pr-2">{m.promptTokens.toLocaleString()}</td>
-                          <td className="text-right py-2 pr-2">{m.completionTokens.toLocaleString()}</td>
+                          <td className="text-right py-2 pr-2">{m.promptTokens.toLocaleString('en-US')}</td>
+                          <td className="text-right py-2 pr-2">{m.completionTokens.toLocaleString('en-US')}</td>
                           <td className="text-right py-2 font-semibold">{money(m.cost)}</td>
                         </tr>
                       ))}
@@ -234,7 +234,7 @@ export function ReportingTab() {
                           <td className="py-2 pr-2 font-mono text-xs">{t.task}</td>
                           <td className="text-right py-2 pr-2">{t.calls}</td>
                           <td className="text-right py-2 pr-2 text-teal-400">{t.cacheHits}</td>
-                          <td className="text-right py-2 pr-2">{t.tokens.toLocaleString()}</td>
+                          <td className="text-right py-2 pr-2">{t.tokens.toLocaleString('en-US')}</td>
                           <td className="text-right py-2 font-semibold">{money(t.cost)}</td>
                         </tr>
                       ))}
@@ -275,7 +275,7 @@ export function ReportingTab() {
                           <td className="py-2 pr-2 text-xs">{b.user}</td>
                           <td className="py-2 pr-2">{b.genre}</td>
                           <td className="text-right py-2 pr-2">{b.step}/8</td>
-                          <td className="text-right py-2 pr-2">{(b.wordCount || 0).toLocaleString()}</td>
+                          <td className="text-right py-2 pr-2">{(b.wordCount || 0).toLocaleString('en-US')}</td>
                           <td className="text-right py-2 pr-2">{b.calls}</td>
                           <td className="text-right py-2 font-semibold">{money(b.cost)}</td>
                         </tr>

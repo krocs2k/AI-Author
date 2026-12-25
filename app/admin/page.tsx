@@ -1,5 +1,6 @@
 'use client';
 
+import { CurrentYear } from '@/components/current-year';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState, useCallback } from 'react';
@@ -471,7 +472,7 @@ export default function AdminPage() {
           </div>
           <Button
             variant="ghost"
-            onClick={() => signOut({ callbackUrl: '/login' })}
+            onClick={() => signOut({ redirectTo: '/login' })}
             className="text-gray-400 hover:text-white"
           >
             <LogOut className="h-4 w-4 mr-2" />
@@ -650,7 +651,7 @@ export default function AdminPage() {
                             </button>
                           </td>
                           <td className="py-3 px-4 text-gray-400">
-                            {new Date(user.createdAt).toLocaleDateString()}
+                            {new Date(user.createdAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}
                           </td>
                           <td className="py-3 px-4 text-right">
                             {editingUser === user.id ? (
@@ -1006,7 +1007,7 @@ export default function AdminPage() {
                     </div>
                     {llmConfig.abacusModelsRefreshedAt && (
                       <p className="text-xs text-gray-500">
-                        Last refreshed: {new Date(llmConfig.abacusModelsRefreshedAt).toLocaleString()}
+                        Last refreshed: {new Date(llmConfig.abacusModelsRefreshedAt).toLocaleString('en-US', { timeZone: 'UTC' })}
                       </p>
                     )}
                   </CardHeader>
@@ -1062,7 +1063,7 @@ export default function AdminPage() {
                     </div>
                     {llmConfig.openaiModelsRefreshedAt && (
                       <p className="text-xs text-gray-500">
-                        Last refreshed: {new Date(llmConfig.openaiModelsRefreshedAt).toLocaleString()}
+                        Last refreshed: {new Date(llmConfig.openaiModelsRefreshedAt).toLocaleString('en-US', { timeZone: 'UTC' })}
                       </p>
                     )}
                   </CardHeader>
@@ -1118,7 +1119,7 @@ export default function AdminPage() {
                     </div>
                     {llmConfig.geminiModelsRefreshedAt && (
                       <p className="text-xs text-gray-500">
-                        Last refreshed: {new Date(llmConfig.geminiModelsRefreshedAt).toLocaleString()}
+                        Last refreshed: {new Date(llmConfig.geminiModelsRefreshedAt).toLocaleString('en-US', { timeZone: 'UTC' })}
                       </p>
                     )}
                   </CardHeader>
@@ -1270,7 +1271,7 @@ export default function AdminPage() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-gray-400">
                             {llmConfig.imageModelsRefreshedAt
-                              ? `Last refreshed: ${new Date(llmConfig.imageModelsRefreshedAt).toLocaleString()} · ${((llmConfig.imageModels as LLMModel[] | null) || []).length} models`
+                              ? `Last refreshed: ${new Date(llmConfig.imageModelsRefreshedAt).toLocaleString('en-US', { timeZone: 'UTC' })} · ${((llmConfig.imageModels as LLMModel[] | null) || []).length} models`
                               : 'Image models load automatically from Abacus.AI'}
                           </span>
                           <Button
@@ -1590,11 +1591,11 @@ export default function AdminPage() {
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="text-sm text-gray-400">
                     {novelBibleUpdatedAt ? (
-                      <span>Last updated: {new Date(novelBibleUpdatedAt).toLocaleString()}</span>
+                      <span>Last updated: {new Date(novelBibleUpdatedAt).toLocaleString('en-US', { timeZone: 'UTC' })}</span>
                     ) : (
                       <span>Not yet configured.</span>
                     )}
-                    <span className="ml-3 text-gray-500">{novelBible.length.toLocaleString()} characters</span>
+                    <span className="ml-3 text-gray-500">{novelBible.length.toLocaleString('en-US')} characters</span>
                   </div>
                   <Button
                     onClick={saveNovelBible}
@@ -1624,7 +1625,7 @@ export default function AdminPage() {
         </Tabs>
 
         <p className="text-center text-gray-500 text-sm mt-8">
-          © {new Date().getFullYear()} AI Author. All rights reserved.
+          © <CurrentYear /> AI Author. All rights reserved.
         </p>
       </div>
     </div>
